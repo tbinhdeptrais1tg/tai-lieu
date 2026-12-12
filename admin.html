@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Quản trị - Kho tài liệu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<h1>Quản trị tài liệu</h1><p><a href="index.html">← Về trang sinh viên</a></p>
+<div id="auth"></div>
+<div id="deny" class="empty" hidden>Tài khoản này không có quyền quản trị.</div>
+<div id="adm" hidden>
+<h2>Chờ duyệt</h2><div id="pl"></div>
+<h2>Đã đăng</h2><div id="al"></div>
+</div></main>
+<script type="module">
+import {$,el,db,authBox,isAdmin,card,byNew,collection,onSnapshot,updateDoc,deleteDoc,doc} from "./common.js";
+let unsub=null;
+authBox($("auth"),async u=>{$("deny").hidden=true;$("adm").hidden=true;if(unsub){unsub();unsub=null}
+ if(!u)return;
+ if(!(await isAdmin(u))){$("deny").hidden=false;return}
+ $("adm").hidden=false;
+ unsub=onSnapshot(collection(db,"docs"),s=>{
+  const all=s.docs.map(d=>({id:d.id,...d.data()})).sort(byNew),pl=$("pl"),al=$("al");pl.innerHTML="";al.innerHTML="";
+  const P=all.filter(d=>d.status==="pending"),A=all.filter(d=>d.status==="approved");
+  if(!P.length)pl.append(el("div","empty","Không có tài liệu chờ duyệt."));
+  P.forEach(d=>pl.append(card(d,[["Duyệt","",()=>updateDoc(doc(db,"docs",d.id),{status:"approved"})],["Từ chối","bad",()=>deleteDoc(doc(db,"docs",d.id))]])));
+  if(!A.length)al.append(el("div","empty","Chưa có tài liệu nào."));
+  A.forEach(d=>al.append(card(d,[["Gỡ","bad",()=>{if(confirm("Gỡ tài liệu này?"))deleteDoc(doc(db,"docs",d.id))}]])))})});
+</script></body></html>

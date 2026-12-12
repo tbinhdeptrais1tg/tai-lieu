@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Kho tài liệu sinh viên</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<h1>Kho tài liệu sinh viên</h1>
+<div id="auth"></div>
+<div id="app" hidden>
+<input id="q" type="search" placeholder="Tìm tài liệu, khoa, ngành, môn học...">
+<nav id="crumb" class="crumb"></nav>
+<h2 id="lt">Khoa</h2><div id="list"></div>
+<h2>Đóng góp tài liệu</h2>
+<form id="form">
+<label>Tên tài liệu<input id="t" required maxlength="120"></label>
+<label>Khoa<select id="fa" required></select></label>
+<label>Ngành<select id="ma" required></select></label>
+<label>Môn học<input id="s" required maxlength="80"></label>
+<label>Mô tả ngắn<textarea id="d" rows="2" maxlength="300"></textarea></label>
+<label>Tên người gửi<input id="by" maxlength="60"></label>
+<label>Đường link tài liệu (Google Drive, OneDrive...)<input id="link" type="url" placeholder="https://" required></label>
+<button type="submit">Gửi để duyệt</button><div id="msg" class="mute"></div>
+</form></div>
+</main>
+<script type="module">
+import {$,el,db,CATALOG,byNew,authBox,card,collection,query,where,onSnapshot,addDoc,serverTimestamp} from "./common.js";
+const LV=["faculty","major","subject"],LN=["Khoa","Ngành","Môn học"];
+let docs=[],path=[],user=null,unsub=null;
+const fa=$("fa");fa.append(new Option("Chọn khoa",""));Object.keys(CATALOG).forEach(k=>fa.append(new Option(k,k)));
+function fillMa(){const m=$("ma");m.innerHTML="";m.append(new Option("Chọn ngành",""));(CATALOG[fa.value]||[]).forEach(v=>m.append(new Option(v,v)))}
+fa.onchange=fillMa;fillMa();
+authBox($("auth"),u=>{user=u;$("app").hidden=!u;if(unsub){unsub();unsub=null}
+ if(u)unsub=onSnapshot(query(collection(db,"docs"),where("status","==","approved")),s=>{docs=s.docs.map(d=>({id:d.id,...d.data()})).sort(byNew);render()})});
+function render(){
+ const q=$("q").value.trim().toLowerCase(),box=$("list"),cr=$("crumb");box.innerHTML="";cr.innerHTML="";
+ if(q){$("lt").textContent="Kết quả tìm kiếm";
+  const r=docs.filter(d=>[d.title,d.faculty,d.major,d.subject,d.desc].join(" ").toLowerCase().includes(q));
+  if(!r.length)box.append(el("div","empty","Không tìm thấy tài liệu phù hợp."));r.forEach(d=>box.append(card(d)));return}
+ if(path.length){const h=el("button","ghost","Trang chủ");h.onclick=()=>{path=[];render()};cr.append(h);
+  path.forEach((p,i)=>{const b=el("button","ghost",p);b.onclick=()=>{path=path.slice(0,i+1);render()};cr.append(b)})}
+ const n=path.length,here=docs.filter(d=>path.every((p,i)=>d[LV[i]]===p));
+ if(n===3){$("lt").textContent="Tài liệu môn "+path[2];
+  if(!here.length)box.append(el("div","empty","Chưa có tài liệu nào."));here.forEach(d=>box.append(card(d)));return}
+ $("lt").textContent=LN[n];
+ const names=n===0?Object.keys(CATALOG):n===1?(CATALOG[path[0]]||[]):[...new Set(here.map(d=>d.subject).filter(Boolean))].sort();
+ if(!names.length)box.append(el("div","empty","Chưa có môn học nào. Hãy đóng góp tài liệu đầu tiên."));
+ names.forEach(nm=>{const c=here.filter(d=>d[LV[n]]===nm).length,b=el("button","node",nm+" ("+c+" tài liệu)");b.onclick=()=>{path.push(nm);render()};box.append(b)})}
+$("q").oninput=render;
+$("form").onsubmit=async e=>{e.preventDefault();const m=$("msg");m.textContent="";
+ try{await addDoc(collection(db,"docs"),{title:$("t").value.trim(),faculty:fa.value,major:$("ma").value,subject:$("s").value.trim(),desc:$("d").value.trim(),by:$("by").value.trim(),link:$("link").value.trim(),uid:user.uid,status:"pending",createdAt:serverTimestamp()});
+  $("form").reset();fillMa();m.textContent="Đã gửi. Tài liệu sẽ hiện sau khi quản trị viên duyệt."}
+ catch(err){m.textContent="Không gửi được: "+err.code}};
+</script></body></html>
